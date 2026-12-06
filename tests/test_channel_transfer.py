@@ -2,7 +2,7 @@ import math
 import numpy as np
 import pytest
 
-from channel_transfer import (
+from ciel_geometry.phasenav.channel_transfer import (
     normalize_state,
     density_matrix,
     partial_trace,

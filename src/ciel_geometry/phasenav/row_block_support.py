@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import math
 from typing import Mapping, Sequence, Iterable
 import numpy as np
-from global_support_transfer import support_gate_tensor, GlobalSupportError
+from .global_support_transfer import support_gate_tensor, GlobalSupportError
 
 
 @dataclass(frozen=True)

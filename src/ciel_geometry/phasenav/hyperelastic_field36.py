@@ -281,14 +281,17 @@ def periodic_linear_acceleration_1d(
         raise HyperelasticFieldError("mode must be longitudinal/L or transverse/T")
     q = params.eta / params.rho0
     n = len(u)
-    out = []
-    for i in range(n):
-        im2, im1 = u[(i - 2) % n], u[(i - 1) % n]
-        ui, ip1, ip2 = u[i], u[(i + 1) % n], u[(i + 2) % n]
-        uxx = (ip1 - 2.0 * ui + im1) / (h * h)
-        uxxxx = (ip2 - 4.0 * ip1 + 6.0 * ui - 4.0 * im1 + im2) / (h ** 4)
-        out.append(c2 * uxx - q * uxxxx)
-    return tuple(out)
+    # Apply the same discrete Laplacian twice. Difference form cancels
+    # constant offsets before scaling and avoids the expanded stencil's
+    # cancellation of several independently rounded products.
+    def second_difference(values, i):
+        return (values[(i + 1) % n] - values[i]) - (values[i] - values[(i - 1) % n])
+
+    d2 = tuple(second_difference(u, i) for i in range(n))
+    return tuple(
+        c2 * d2[i] / (h * h) - q * second_difference(d2, i) / (h ** 4)
+        for i in range(n)
+    )
 
 
 def curl_f_from_grad_f(

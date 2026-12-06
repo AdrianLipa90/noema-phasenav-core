@@ -967,6 +967,15 @@ class GraphWidthReceipt:
 
 def min_fill_graph_width(adjacency: Mapping[str, Iterable[str]]) -> GraphWidthReceipt:
     """Min-fill elimination upper bound for an undirected graph."""
+    return _graph_width(adjacency, min_fill=True)
+
+
+def min_degree_graph_width(adjacency: Mapping[str, Iterable[str]]) -> GraphWidthReceipt:
+    """Min-degree elimination upper bound with lexical tie-breaking."""
+    return _graph_width(adjacency, min_fill=False)
+
+
+def _graph_width(adjacency: Mapping[str, Iterable[str]], *, min_fill: bool) -> GraphWidthReceipt:
     graph: dict[str, set[str]] = {str(v): set(map(str, nbrs)) for v, nbrs in adjacency.items()}
     for v in list(graph):
         graph[v].discard(v)
@@ -979,14 +988,13 @@ def min_fill_graph_width(adjacency: Mapping[str, Iterable[str]]) -> GraphWidthRe
 
     while graph:
         best = None
-        for v in sorted(graph):
+        candidates = graph if min_fill else (min(graph, key=lambda v: (len(graph[v]), v)),)
+        for v in candidates:
             nbrs = sorted(graph[v])
             missing = 0
-            for i, a in enumerate(nbrs):
-                ga = graph.get(a, set())
-                for b in nbrs[i + 1:]:
-                    if b not in ga:
-                        missing += 1
+            if min_fill:
+                for i, a in enumerate(nbrs):
+                    missing += sum(b not in graph[a] for b in nbrs[i + 1:])
             score = (missing, len(nbrs), v)
             if best is None or score < best[0]:
                 best = (score, v, nbrs)
@@ -998,3 +1006,47 @@ def min_fill_graph_width(adjacency: Mapping[str, Iterable[str]]) -> GraphWidthRe
                     graph[a].add(b)
                     graph[b].add(a)
                     fill_total += 1
+
+        for neighbor in nbrs:
+            graph[neighbor].remove(v)
+        del graph[v]
+        order.append(v)
+
+    return GraphWidthReceipt(tuple(order), width, width + 1 if order else 0, fill_total)
+
+
+def content_digest(value) -> str:
+    """Stable SHA-256 over JSON data or a fixed-width numpy array."""
+    if isinstance(value, np.ndarray):
+        if value.dtype.hasobject or value.dtype.fields is not None:
+            raise MixedRepresentationError("array digest requires a non-object scalar dtype")
+        header = json.dumps([value.dtype.str, value.shape], separators=(",", ":")).encode()
+        return hashlib.sha256(b"ndarray\0" + header + b"\0" + value.tobytes(order="C")).hexdigest()
+    body = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(b"json\0" + body.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class DiskShardPlan:
+    slice_count: int
+    bytes_per_shard: int
+    ram_budget_bytes: int
+    max_in_memory_shards: int
+    content_sha256: str
+
+
+def plan_disk_shards(
+    plan: SlicePlan, *, bytes_per_shard: int, ram_budget_bytes: int,
+) -> DiskShardPlan:
+    """Plan one shard per slice; the digest identifies the plan, not stored data."""
+    size = _positive_int("bytes_per_shard", bytes_per_shard)
+    budget = _positive_int("ram_budget_bytes", ram_budget_bytes)
+    return DiskShardPlan(
+        plan.slice_count, size, budget, budget // size,
+        content_digest({
+            "sliced_indices": plan.sliced_indices, "slice_count": plan.slice_count,
+            "peak_bytes": plan.per_slice_peak_bytes, "flops": plan.total_flop_estimate,
+            "slice_memory_budget": plan.memory_budget_bytes, "feasible": plan.feasible,
+            "bytes_per_shard": size, "ram_budget_bytes": budget,
+        }),
+    )
