@@ -1,8 +1,8 @@
 import numpy as np
-from global_support_transfer import (
+from ciel_geometry.phasenav.global_support_transfer import (
     HAAR_CZ_SUPPORT_TRANSFER,support_transfer_standard_basis,SupportMPS,
     exact_dense_support,evolve_support_mps,sample_support_trajectories,
-    reverse_cuthill_mckee_order,
+    reverse_cuthill_mckee_order, support_gate_tensor,
 )
 
 
@@ -30,7 +30,7 @@ def test_mps_matches_dense_control():
     dense=exact_dense_support(num_sites=4,matchings=match,schedule=schedule,depth=depth,initial_active=(0,))
     order=reverse_cuthill_mckee_order(4,match)
     mps=SupportMPS.product_state(4,(0,),order=order)
-    g=__import__('global_support_transfer').support_gate_tensor()
+    g=support_gate_tensor()
     step=0
     for d in range(depth):
         for a,b in match[schedule[d%4]]:

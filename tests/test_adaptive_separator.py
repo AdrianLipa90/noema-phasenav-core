@@ -1,4 +1,4 @@
-from adaptive_separator import (
+from ciel_geometry.phasenav.adaptive_separator import (
     canonical_edges,schedule_occurrences,dynamic_edge_weights,minimum_fixed_size_cut,
     pareto_fixed_size_cuts,build_balanced_separator_tree,summarize_separator_tree
 )

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from orbital_scalar_tensor import (
+from ciel_geometry.phasenav.orbital_scalar_tensor import (
     IncrementalBoundaryBasis,
     boundary_capacity,
     bargmann_triangle,

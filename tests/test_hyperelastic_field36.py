@@ -102,13 +102,26 @@ def test_periodic_operator_matches_discrete_fourier_eigenvalue():
     n=128
     dx=0.05
     mode_index=3
-    u=tuple(math.sin(2*math.pi*mode_index*j/n) for j in range(n))
+    # Construct a periodic Fourier mode with exact discrete symmetries;
+    # otherwise large float arguments inject noise amplified by dx**-4.
+    def sample(j):
+        step = mode_index * j % n
+        sign = -1 if step >= n // 2 else 1
+        step %= n // 2
+        return sign * math.sin(math.tau * min(step, n // 2 - step) / n)
+
+    u=tuple(sample(j) for j in range(n))
     a=periodic_linear_acceleration_1d(u,dx,"T",P)
     q=2*math.pi*mode_index/n
     discrete_k2=4*math.sin(q/2)**2/dx**2
     expected_lambda=-(P.mu/P.rho0)*discrete_k2-(P.eta/P.rho0)*discrete_k2**2
     err=max(abs(a[j]-expected_lambda*u[j]) for j in range(n))
     assert err<1e-10
+
+
+def test_periodic_operator_annihilates_constant_offsets():
+    u = (0.1,) * 12
+    assert periodic_linear_acceleration_1d(u, 0.05, "T", P) == (0.0,) * 12
 
 
 def test_compatible_second_derivatives_have_zero_curl_f():

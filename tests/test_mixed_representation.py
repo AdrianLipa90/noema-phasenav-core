@@ -2,7 +2,7 @@ import math
 import numpy as np
 import pytest
 
-from mixed_representation import (
+from ciel_geometry.phasenav.mixed_representation import (
     QuadraticPhasePolynomial,
     AbelianChargeRule,
     BlockSparseTensor,
@@ -248,3 +248,23 @@ def test_generic_haar_1q_not_clifford():
     rz2 = rz(lam)
     u = rz1 @ ry @ rz2
     assert not clifford_unitary(u).is_clifford
+
+
+def test_elimination_receipts_close_graph_and_count_fill():
+    graph = {"a": ("b", "d"), "b": ("a", "c"), "c": ("b", "d"), "d": ("c", "a")}
+    for diagnostic in (min_fill_graph_width, min_degree_graph_width):
+        result = diagnostic(graph)
+        assert result == diagnostic(dict(reversed(list(graph.items()))))
+        assert result.induced_width == 2 and result.max_clique_size == 3
+        assert result.fill_edges_added == 1
+        assert set(result.elimination_order) == set(graph)
+        assert diagnostic({}).max_clique_size == 0
+
+
+def test_disk_shard_plan_cannot_fit_a_larger_shard():
+    plan = slice_to_memory_budget(chain_spec(5), 4096)
+    bounded = plan_disk_shards(plan, bytes_per_shard=1024, ram_budget_bytes=4096)
+    unfit = plan_disk_shards(plan, bytes_per_shard=8192, ram_budget_bytes=4096)
+    assert unfit.max_in_memory_shards == 0
+    assert unfit.content_sha256 != bounded.content_sha256
+    assert content_digest(np.array([1, 2])) != content_digest(np.array([2, 1]))

@@ -1,6 +1,6 @@
 import numpy as np
-from row_block_support import _apply_two_axis_gate,RowBlockMPS,evolve_row_block_mps,ibm61_rows
-from global_support_transfer import support_gate_tensor, exact_dense_support
+from ciel_geometry.phasenav.row_block_support import _apply_two_axis_gate,RowBlockMPS,evolve_row_block_mps,ibm61_rows
+from ciel_geometry.phasenav.global_support_transfer import support_gate_tensor, exact_dense_support
 
 
 def test_axis_gate_identity_shape():
